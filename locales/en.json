@@ -1361,5 +1361,12 @@
   "اعتماد الأرصدة الافتتاحية": "Approve opening balances",
   "إدخال الأرصدة الافتتاحية": "Enter opening balances",
   "اعتماد طلبية الشراء التي أنشأها المسؤول": "Approve the administrator’s own purchase order",
-  "تحويل": "Transfer"
+  "تحويل": "Transfer",
+  "إضافة عينة أخرى": "Add another sample",
+  "لا توجد أكياس عينات متاحة لهذا الموزع": "This distributor has no sample bags available",
+  "الصنف وحجم الكيس": "Product and bag size",
+  "عدد الأكياس": "Bag count",
+  "إزالة": "Remove",
+  "راجع صنف العينة وعدد الأكياس": "Check the sample and bag count",
+  "تم تسجيل العينات": "Samples recorded"
 }

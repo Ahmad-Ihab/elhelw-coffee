@@ -564,12 +564,79 @@
       form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);const kg=update();if(!Number.isFinite(kg)||kg<=0)return toast("أدخل أعداد أكياس صحيحة");try{await rpc("admin_receive_stock_bags",{p_distributor_id:f.get("distributor_id"),p_product_id:f.get("product_id"),p_bags:readBags(form,"bags_"),p_notes:f.get("notes")||null});toast("تم الاستلام: "+kg.toFixed(3)+" كجم");render()}catch(x){fail(x)}};
     };
   }
+  function samplePicker(host, balances, products, distributorId) {
+    const names=new Map(products.filter(p=>p.active).map(p=>[p.id,p.name]));
+    const options=[];
+    for(const b of balances){
+      if(b.distributor_id!==distributorId || !names.has(b.product_id))continue;
+      for(const size of [25,50,100,200,500,1000]){
+        const available=Number(b.bag_counts?.[size]||0);
+        if(available>0)options.push({id:b.product_id,size,available,label:names.get(b.product_id)+" · "+size+" جم"});
+      }
+    }
+    host.innerHTML='<div class="sample-lines"></div><button type="button" class="secondary sample-add">+ إضافة عينة أخرى</button><p class="sample-total" aria-live="polite"></p>';
+    const list=host.querySelector(".sample-lines"), add=host.querySelector(".sample-add"), total=host.querySelector(".sample-total");
+    function update(){
+      const rows=Array.from(list.children);
+      const chosen=new Set(rows.map(row=>row.querySelector("select").value).filter(Boolean));
+      let grams=0;
+      for(const row of rows){
+        const select=row.querySelector("select"),count=row.querySelector("input");
+        for(const o of select.options)o.disabled=o.value!==select.value && chosen.has(o.value);
+        const item=select.value===""?null:options[Number(select.value)];
+        count.disabled=!item;
+        if(item){count.max=item.available;grams+=item.size*(Number(count.value)||0)}
+        row.querySelector("small").textContent=item?"المتاح: "+item.available:"";
+        row.querySelector("button").hidden=rows.length===1;
+      }
+      add.disabled=rows.length>=options.length || chosen.size!==rows.length;
+      total.textContent=options.length?"إجمالي وزن العينات: "+(grams/1000).toFixed(3)+" كجم":"لا توجد أكياس عينات متاحة لهذا الموزع";
+    }
+    function append(){
+      const row=document.createElement("div");row.className="sample-line";
+      row.innerHTML='<label>الصنف وحجم الكيس<select required><option value="">اختر</option></select></label><label>عدد الأكياس<input type="number" inputmode="numeric" min="1" step="1" value="1" required></label><small></small><button type="button" class="secondary">إزالة</button>';
+      const select=row.querySelector("select");
+      options.forEach((o,i)=>select.add(new Option(o.label,String(i))));
+      select.onchange=()=>{row.querySelector("input").value="1";update()};
+      row.querySelector("input").oninput=update;
+      row.querySelector("button").onclick=()=>{row.remove();update()};
+      list.append(row);update();
+    }
+    add.onclick=append;
+    if(options.length)append();else update();
+    return ()=>{
+      const grouped=new Map();
+      for(const row of list.children){
+        const value=row.querySelector("select").value,item=options[Number(value)],count=Number(row.querySelector("input").value);
+        if(!value||!item||!Number.isSafeInteger(count)||count<1||count>item.available)throw Error("راجع صنف العينة وعدد الأكياس");
+        if(!grouped.has(item.id))grouped.set(item.id,{product_id:item.id,bags:{}});
+        grouped.get(item.id).bags[item.size]=count;
+      }
+      if(!grouped.size)throw Error("لا توجد أكياس عينات متاحة لهذا الموزع");
+      return Array.from(grouped.values());
+    };
+  }
+
+  function handleSampleVisit(form, getPayload, success){
+    let request=crypto.randomUUID(),lastPayload;
+    const submit=form.querySelector(".form-actions .primary");
+    form.onsubmit=async event=>{
+      event.preventDefault();if(submit.disabled)return;submit.disabled=true;
+      try{
+        const payload=getPayload(),serialized=JSON.stringify(payload);
+        if(lastPayload!==undefined && serialized!==lastPayload)request=crypto.randomUUID();
+        lastPayload=serialized;
+        await rpc("save_cafe_sample_visit",{p_request:request,...payload});
+        toast(success());await render();
+      }catch(error){fail(error);submit.disabled=false}
+    };
+  }
   async function cafes(){
     const cs=await rows("cafes");
     const mapUrl=c=>c.latitude!=null&&c.longitude!=null
       ?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.latitude+","+c.longitude)
       :c.address?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.address):"";
-    const body=cs.map(c=>"<tr><td>"+esc(c.name)+"</td><td>"+esc(c.contact_name||"-")+"</td><td>"+esc(c.phone||"-")+"</td><td>"+esc(c.address||"-")+"</td><td>"+(c.notes?'<span style="white-space:pre-wrap">'+esc(c.notes)+'</span>':"-")+"</td><td>"+(mapUrl(c)?'<a class="secondary" href="'+mapUrl(c)+'" target="_blank" rel="noopener">فتح الخريطة</a>':"-")+"</td><td>"+esc(statusLabels[c.status]||c.status)+"</td><td>"+(profile.role==="admin"?"<button data-edit-cafe=\""+c.id+"\" class=\"secondary\">تعديل</button> <select data-cafe-status=\""+c.id+"\"><option value=\"prospect\">محتمل</option><option value=\"active\">نشط</option><option value=\"inactive\">أرشيف</option></select>":"")+"</td></tr>").join("");
+    const body=cs.map(c=>"<tr><td>"+esc(c.name)+"</td><td>"+esc(c.contact_name||"-")+"</td><td>"+esc(c.phone||"-")+"</td><td>"+esc(c.address||"-")+"</td><td>"+(c.notes?'<span style="white-space:pre-wrap">'+esc(c.notes)+'</span>':"-")+"</td><td>"+(mapUrl(c)?'<a class="secondary" href="'+mapUrl(c)+'" target="_blank" rel="noopener">فتح الخريطة</a>':"-")+"</td><td>"+esc(statusLabels[c.status]||c.status)+"</td><td>"+((profile.role==="admin"||c.distributor_id===distributor?.id)?"<button data-edit-cafe=\""+c.id+"\" class=\"secondary\">تعديل</button>":"")+(profile.role==="admin"?" <select data-cafe-status=\""+c.id+"\"><option value=\"prospect\">محتمل</option><option value=\"active\">نشط</option><option value=\"inactive\">أرشيف</option></select>":"")+"</td></tr>").join("");
     setContent(section("الكافيهات",'<button id="add-cafe" class="primary">إضافة كافيه</button>')+table(["الكافيه","المسؤول","الهاتف","العنوان","ملاحظات","الموقع","الحالة","إدارة"],body));
 
     let leafletPromise=null;
@@ -594,6 +661,7 @@
       };
       try{
         const L=await loadLeaflet();
+        if(!form.isConnected)return;
         const initial=latInput.value&&lngInput.value?[Number(latInput.value),Number(lngInput.value)]:[30.0444,31.2357];
         map=L.map("cafe-location-map").setView(initial,latInput.value&&lngInput.value?16:11);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
@@ -602,6 +670,7 @@
         requestAnimationFrame(()=>map.invalidateSize());
         if(status)status.textContent="اضغط على الخريطة لتحديد الموقع أو اسحب الدبوس لتعديله.";
       }catch(error){if(status)status.textContent="الخريطة غير متاحة حاليًا؛ يمكنك إدخال الإحداثيات يدويًا أو استخدام GPS.";}
+      if(!form.isConnected)return;
       $("cafe-use-gps").onclick=async()=>{
         const gpsButton=$("cafe-use-gps");
         gpsButton.disabled=true;
@@ -639,45 +708,37 @@
     const coordinates=form=>{const lat=String(form.elements.latitude.value||"").trim(),lng=String(form.elements.longitude.value||"").trim();if(!lat&&!lng)return {latitude:null,longitude:null};if(!lat||!lng||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Number(lat)<-90||Number(lat)>90||Number(lng)<-180||Number(lng)>180)throw new Error("أدخل إحداثيات صحيحة لخط العرض والطول");return {latitude:Number(lat),longitude:Number(lng)};};
 
     if(profile.role==="admin"){
-      $("content").querySelectorAll("[data-cafe-status]").forEach(sel=>{const c=cs.find(x=>x.id===sel.dataset.cafeStatus);sel.value=c?.status||"active";sel.onchange=async()=>{try{const {error}=await sb.from("cafes").update({status:sel.value,active:sel.value!=="inactive"}).eq("id",c.id);if(error)throw error;toast("تم تحديث حالة الكافيه");render()}catch(x){fail(x)}}});
+      $("content").querySelectorAll("[data-cafe-status]").forEach(sel=>{const c=cs.find(x=>x.id===sel.dataset.cafeStatus);sel.value=c?.status||"active";sel.onchange=async()=>{try{const {error}=await sb.from("cafes").update({status:sel.value}).eq("id",c.id);if(error)throw error;toast("تم تحديث حالة الكافيه");render()}catch(x){fail(x)}}});
       $("content").querySelectorAll("[data-edit-cafe]").forEach(btn=>btn.insertAdjacentHTML("afterend",'<button data-delete-cafe="'+btn.dataset.editCafe+'" class="danger">حذف / أرشفة</button>'));
       $("content").querySelectorAll("[data-delete-cafe]").forEach(btn=>btn.onclick=async()=>{if(!confirm("حذف الكافيه إن لم يكن له سجل معاملات، وإلا سيتم أرشفته؟"))return;try{const result=await rpc("admin_delete_cafe",{p_cafe_id:btn.dataset.deleteCafe});toast(result==="deleted"?"تم حذف الكافيه":"للكافيه سجل سابق؛ تم أرشفته للحفاظ على التاريخ");render()}catch(x){fail(x)}});
+    }
       $("content").querySelectorAll("[data-edit-cafe]").forEach(btn=>btn.onclick=()=>{
         const c=cs.find(x=>x.id===btn.dataset.editCafe);
         showForm(formPanel("cafe-edit-form","تعديل بيانات الكافيه",field("اسم الكافيه","name")+field("اسم المسؤول","contact_name")+field("الهاتف","phone")+field("العنوان","address")+'<label class="field">ملاحظات عن الكافيه<textarea name="notes" rows="3" style="width:100%"></textarea></label>'+mapFields(c)));
         const form=$("cafe-edit-form");
         for(const k of ["name","contact_name","phone","address","notes","latitude","longitude"])if(form.elements[k])form.elements[k].value=c[k]??"";
         setupMap(form);
-        form.onsubmit=async e=>{e.preventDefault();const d=new FormData(form);try{const coords=coordinates(form);const {error}=await sb.from("cafes").update({name:String(d.get("name")||"").trim(),contact_name:String(d.get("contact_name")||"").trim()||null,phone:String(d.get("phone")||"").trim()||null,address:String(d.get("address")||"").trim()||null,notes:String(d.get("notes")||"").trim()||null,...coords}).eq("id",c.id);if(error)throw error;toast("تم تعديل بيانات الكافيه");render()}catch(x){fail(x)}};
+        form.onsubmit=async e=>{e.preventDefault();const d=new FormData(form);try{const coords=coordinates(form);await rpc("edit_assigned_cafe",{p_cafe_id:c.id,p_details:{name:String(d.get("name")||"").trim(),contact_name:String(d.get("contact_name")||"").trim()||null,phone:String(d.get("phone")||"").trim()||null,address:String(d.get("address")||"").trim()||null,notes:String(d.get("notes")||"").trim()||null,...coords}});toast("تم تعديل بيانات الكافيه");render()}catch(x){fail(x)}};
       });
-    }
     $("add-cafe").onclick=async()=>{
       const ds=profile.role==="admin"?await rows("distributors"):[];
       const [ps,balances]=await Promise.all([rows("products"),rows("sample_stock_balances")]);
       const distributorOptions=profile.role==="admin"?selectField("الموزع المسؤول","distributor_id",ds.filter(x=>x.active).map(x=>({value:x.id,label:x.name}))):"";
-      const sampleBlock='<label class="field" style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="cafe-got-samples" name="got_samples" style="width:auto"> الكافيه استلم عينات أثناء التسجيل</label><div id="cafe-sample-fields" hidden>'+selectField("صنف العينة","sample_product_id",[])+bagFields("sample_bags_")+'<div class="field"><span>إجمالي وزن العينات</span><strong id="cafe-sample-total">0.000 كجم</strong></div>'+field("ملاحظات العينات","sample_feedback")+'</div>';
+      const sampleBlock='<label class="field" style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="cafe-got-samples" name="got_samples" style="width:auto"> الكافيه استلم عينات أثناء التسجيل</label><fieldset id="cafe-sample-fields" hidden disabled><div class="sample-picker"></div>'+field("ملاحظات العينات","sample_feedback")+'</fieldset>';
       showForm(formPanel("cafe-form","كافيه جديد",distributorOptions+field("اسم الكافيه","name")+field("اسم المسؤول","contact_name")+field("الهاتف","phone")+field("العنوان","address")+'<label class="field">ملاحظات عن الكافيه<textarea name="notes" rows="3" style="width:100%"></textarea></label>'+sampleBlock+mapFields()));
       const form=$("cafe-form");setupMap(form);
-      const sampleToggle=$("cafe-got-samples"),sampleFields=$("cafe-sample-fields"),productSelect=form.elements.sample_product_id;
-      const stockDistributor=()=>profile.role==="admin"?form.elements.distributor_id.value:distributor?.id;
-      const refreshSampleProducts=()=>{
-        const did=stockDistributor();
-        const allowed=balances.filter(b=>b.distributor_id===did&&Number(b.quantity)>0).map(b=>b.product_id);
-        productSelect.innerHTML='<option value="">اختر</option>'+ps.filter(p=>p.active&&allowed.includes(p.id)).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join("");
-      };
-      if(profile.role==="admin")form.elements.distributor_id.addEventListener("change",refreshSampleProducts);
-      refreshSampleProducts();
-      sampleToggle.addEventListener("change",()=>{sampleFields.hidden=!sampleToggle.checked});
-      const updateSampleKg=()=>{const bags=readBags(form,"sample_bags_");const valid=Object.values(bags).every(n=>Number.isInteger(n)&&n>=0);const kg=bagsKg(bags);$("cafe-sample-total").textContent=valid?kg.toFixed(3)+" كجم":"راجع الأعداد";return valid&&kg>0?kg:NaN};
-      ["25","50","100","200","500","1000"].forEach(k=>form.elements["sample_bags_"+k].addEventListener("input",updateSampleKg));
-      form.onsubmit=async e=>{e.preventDefault();const d=new FormData(form);try{
+      const toggle=$("cafe-got-samples"),fields=$("cafe-sample-fields");
+      let readLines;
+      const refresh=()=>{readLines=samplePicker(fields.querySelector(".sample-picker"),balances,ps,profile.role==="admin"?form.elements.distributor_id.value:distributor?.id)};
+      refresh();
+      if(profile.role==="admin")form.elements.distributor_id.onchange=refresh;
+      toggle.onchange=()=>{fields.hidden=fields.disabled=!toggle.checked};
+      handleSampleVisit(form,()=>{
+        const d=new FormData(form);
         const coords=coordinates(form);
         const p={name:String(d.get("name")||"").trim(),contact_name:String(d.get("contact_name")||"").trim()||null,phone:String(d.get("phone")||"").trim()||null,address:String(d.get("address")||"").trim()||null,notes:String(d.get("notes")||"").trim()||null,distributor_id:distributor?.id||d.get("distributor_id"),...coords};
-        let productId=null,bags=null,feedback=null;
-        if(sampleToggle.checked){const kg=updateSampleKg();if(!Number.isFinite(kg))return toast("أدخل كمية عينات صحيحة");productId=d.get("sample_product_id");if(!productId)return toast("اختر صنف العينة المتاح مع الموزع");bags=readBags(form,"sample_bags_");feedback=d.get("sample_feedback")||null}
-        const {data,error}=await sb.rpc("create_cafe_with_optional_sample",{p_cafe:p,p_product_id:productId,p_bags:bags,p_feedback:feedback});if(error)throw error;
-        toast(sampleToggle.checked?"تمت إضافة الكافيه وتسجيل العينات وخصمها من مخزون الموزع":"تمت إضافة الكافيه");render()
-      }catch(x){fail(x)}};
+        return {p_new_cafe:p,p_cafe_id:null,p_lines:toggle.checked?readLines():[],p_feedback:toggle.checked?d.get("sample_feedback")||null:null};
+      },()=>toggle.checked?"تمت إضافة الكافيه وتسجيل العينات وخصمها من مخزون الموزع":"تمت إضافة الكافيه");
     };
   }
   async function orders(){
@@ -727,7 +788,11 @@
     setContent(section("مخزون العينات",'<button id="new-sample" class="primary">تسجيل توزيع عينة</button>')+
       '<div class="inventory-stock-list">'+(cards||'<div class="empty">لا يوجد مخزون عينات معك حاليًا. اطلب من الإدارة تسليم عينات لك.</div>')+'</div>'+
       '<div class="panel-card"><h3>سجل العينات الموزعة على الكافيهات</h3>'+table(["الكافيه","التاريخ","التقييم / الملاحظات","تكلفة تسويقية"],body)+'</div>');
-    $("new-sample").onclick=()=>{const available=bs.filter(b=>b.quantity>0);showForm(formPanel("sample-form","تسجيل عينة لكافيه",selectField("الكافيه","cafe_id",cs.filter(x=>x.active).map(x=>({value:x.id,label:x.name})))+selectField("الصنف المتاح بالعينات","product_id",available.map(b=>({value:b.product_id,label:pn[b.product_id]||"صنف"})))+bagFields("bags_")+'<div class="field"><span>إجمالي الوزن</span><strong id="sample-total-kg">0.000 كجم</strong></div>'+field("ملاحظات / Feedback","feedback")));const form=$("sample-form"),update=()=>{const v=readBags(form,"bags_");const ok=Object.values(v).every(n=>Number.isInteger(n)&&n>=0);const kg=bagsKg(v);$("sample-total-kg").textContent=ok?kg.toFixed(3)+" كجم":"راجع الأعداد";return ok&&kg>0?kg:NaN};["25","50","100","200","500","1000"].forEach(k=>form.elements["bags_"+k].addEventListener("input",update));form.onsubmit=async e=>{e.preventDefault();const d=new FormData(form),kg=update();if(!Number.isFinite(kg))return toast("أدخل أعداد أكياس صحيحة");try{await rpc("record_distributor_sample_bags",{p_cafe_id:d.get("cafe_id"),p_product_id:d.get("product_id"),p_bags:readBags(form,"bags_"),p_feedback:d.get("feedback")||null});toast("تم تسجيل العينة وخصم "+kg.toFixed(3)+" كجم من مخزون العينات");render()}catch(x){fail(x)}}};
+    $("new-sample").onclick=()=>{
+      showForm(formPanel("sample-form","تسجيل عينة لكافيه",selectField("الكافيه","cafe_id",cs.filter(x=>x.active&&x.distributor_id===distributor.id).map(x=>({value:x.id,label:x.name})))+'<div class="sample-picker"></div>'+field("ملاحظات العينات","feedback")));
+      const form=$("sample-form"),readLines=samplePicker(form.querySelector(".sample-picker"),bs,ps,distributor.id);
+      handleSampleVisit(form,()=>({p_new_cafe:null,p_cafe_id:form.elements.cafe_id.value,p_lines:readLines(),p_feedback:form.elements.feedback.value||null}),()=>"تم تسجيل العينات");
+    };
   }
   async function returnsPage(){
     const [rs,refunds,items,inv,ds,ps,qmov]=await Promise.all([

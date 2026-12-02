@@ -90,3 +90,9 @@ body .tab{background:#e8eee2;color:var(--ink)}body .tab.active{background:var(--
 .topbar #language-switch{background:transparent;border:1px solid #ffffff65;color:white;border-radius:9px;padding:5px 10px;min-height:36px;margin-inline-start:auto;margin-inline-end:8px;white-space:nowrap}
 html[lang="en"] :is(th,td,.ux-tile,.erp-tile,.tile-copy){text-align:start}
 @media(max-width:480px){.topbar .user-area{min-width:0}.topbar .user-area span{max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+#cafe-sample-fields,.sample-picker{grid-column:1/-1;min-width:0}
+#cafe-sample-fields{margin:0;padding:0;border:0}
+.sample-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(82px,27%);gap:4px 10px;margin-block:0 10px}
+.sample-line :is(input,select){width:100%;min-width:0}
+.sample-line button{justify-self:end}.sample-total{margin-block:6px}
