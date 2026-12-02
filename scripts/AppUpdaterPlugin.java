@@ -25,6 +25,20 @@ public class AppUpdaterPlugin extends Plugin {
     private static final String RELEASES = "https://github.com/Ahmad-Ihab/elhelw-coffee/releases/download/";
     private static final Pattern TAG = Pattern.compile("erp-v([0-9]+\\.[0-9]+\\.[0-9]+)-[0-9]+");
 
+    public static String text(Context context, String arabic, String english) {
+        String language = context.getSharedPreferences("elhelw_ui", Context.MODE_PRIVATE).getString("language", "ar");
+        return "en".equals(language) ? english : arabic;
+    }
+
+    @PluginMethod
+    public void setLanguage(PluginCall call) {
+        String language = call.getString("language", "ar");
+        if ("en".equals(language) || "ar".equals(language)) {
+            getContext().getSharedPreferences("elhelw_ui", Context.MODE_PRIVATE).edit().putString("language", language).apply();
+        }
+        call.resolve();
+    }
+
     private SharedPreferences prefs() { return getContext().getSharedPreferences("official_updates", Context.MODE_PRIVATE); }
     private DownloadManager manager() { return (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE); }
     private PackageInfo installed() throws Exception {
@@ -40,7 +54,7 @@ public class AppUpdaterPlugin extends Plugin {
             out.put("versionName", p.versionName);
             out.put("versionCode", code(p));
             call.resolve(out);
-        } catch (Exception e) { call.reject("تعذّر قراءة إصدار التطبيق.", e); }
+        } catch (Exception e) { call.reject(text(getContext(), "تعذّر قراءة إصدار التطبيق.", "Unable to read the installed version."), e); }
     }
 
     private int status(long id) {
@@ -59,7 +73,7 @@ public class AppUpdaterPlugin extends Plugin {
         Matcher match = TAG.matcher(tag);
         try {
             if (!match.matches() || !digest.matches("[a-f0-9]{64}") || next <= code(installed())) {
-                call.reject("بيانات إصدار التحديث غير صالحة."); return;
+                call.reject(text(getContext(), "بيانات إصدار التحديث غير صالحة.", "The update information is invalid.")); return;
             }
             SharedPreferences p = prefs();
             if (tag.equals(p.getString("tag", "")) && digest.equals(p.getString("sha", "")) &&
@@ -67,7 +81,7 @@ public class AppUpdaterPlugin extends Plugin {
             String name = "Elhelw-Distribution-" + match.group(1) + "-" + System.currentTimeMillis() + ".apk";
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(RELEASES + tag + "/app-release.apk"));
             request.setTitle(name);
-            request.setDescription("تحديث Elhelw Distribution");
+            request.setDescription(text(getContext(), "تحديث Elhelw Distribution", "Elhelw Distribution update"));
             request.setMimeType("application/vnd.android.package-archive");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                 request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
@@ -76,7 +90,7 @@ public class AppUpdaterPlugin extends Plugin {
             p.edit().putLong("id", id).putString("tag", tag).putString("sha", digest)
                 .putString("name", name).putInt("code", next).apply();
             call.resolve();
-        } catch (Exception e) { call.reject("تعذّر بدء تنزيل التحديث.", e); }
+        } catch (Exception e) { call.reject(text(getContext(), "تعذّر بدء تنزيل التحديث.", "Could not start downloading the update."), e); }
     }
 
     @PluginMethod
@@ -107,7 +121,7 @@ public class AppUpdaterPlugin extends Plugin {
             }
             out.put("state", state);
             call.resolve(out);
-        } catch (Exception e) { call.reject("تعذّر التحقق من تنزيل التحديث.", e); }
+        } catch (Exception e) { call.reject(text(getContext(), "تعذّر التحقق من تنزيل التحديث.", "Could not verify the downloaded update."), e); }
     }
 
     @PluginMethod
@@ -115,6 +129,6 @@ public class AppUpdaterPlugin extends Plugin {
         try {
             getActivity().startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
             call.resolve();
-        } catch (Exception e) { call.reject("افتح التنزيلات من تطبيق الملفات على موبايلك.", e); }
+        } catch (Exception e) { call.reject(text(getContext(), "افتح التنزيلات من تطبيق الملفات على موبايلك.", "Open Downloads in the Files app on your phone."), e); }
     }
 }

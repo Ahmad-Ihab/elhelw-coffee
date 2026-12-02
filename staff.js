@@ -25,7 +25,7 @@
       const rpc=async(op,p={})=>{const {data,error}=await sb.rpc("elhelw_staff_manage",{p_op:op,p});if(error)throw error;return data};
       async function list(message=""){
         const epoch=++generation;root.replaceChildren(el("p","جارٍ تحميل الموظفين…"));
-        let staff;try{staff=await rpc("list")}catch(e){if(root.isConnected&&generation===epoch)root.replaceChildren(el("p",e.message),btn("إعادة المحاولة",()=>list()));return}
+        let staff;try{staff=await rpc("list")}catch(e){if(root.isConnected&&generation===epoch)root.replaceChildren(el("p",(window.elhelwErrorMessage?.(e)||e.message)),btn("إعادة المحاولة",()=>list()));return}
         if(!root.isConnected||generation!==epoch)return;root.replaceChildren();
         if(message){const note=el("p",message);note.className="guide-notice";note.setAttribute("role","status");root.append(note)}
         root.append(btn("＋ إضافة موظف",()=>edit(null),"primary"));
@@ -73,7 +73,7 @@
               await invoke(sb,{op:"create",...info,password:inputs.password.value,request});
             }
             await list(person?"تم تحديث صلاحيات الموظف.":"تم إنشاء الحساب. يقدر الموظف يدخل بالبريد وكلمة المرور اللي حددتهم.");
-          }catch(err){feedback.textContent=err.message||"تعذّر الحفظ";submit.disabled=false;}
+          }catch(err){feedback.textContent=(window.elhelwErrorMessage?.(err)||err.message)||"تعذّر الحفظ";submit.disabled=false;}
         };
       }
       await list();

@@ -1,7 +1,9 @@
-const CACHE = "elhelw-coffee-v35";
+const CACHE = "elhelw-coffee-v36";
 const CORE = [
   "./",
-  "./index.html",
+  "./index.html", "./index.en.html", "./language.js", "./service-messages.js",
+  "./app.en.js", "./erp-workspace.en.js", "./staff.en.js", "./procurement.en.js",
+  "./android-updates.en.js", "./production-calculator.en.js", "./production-calculator/index.en.html",
   "./styles.css",
   "./app.js",
   "./android-updates.js",

@@ -14,10 +14,10 @@ const access=await jwt.getAccessToken();
 const {data:jobs,error}=await db.from("push_outbox").select("*").is("sent_at",null).order("id").limit(50);if(error)throw error;
 let sent=0;
 for(const job of jobs||[]){
-const {data:devices,error:de}=await db.from("push_devices").select("token").eq("user_id",job.recipient);if(de)continue;
+const {data:devices,error:de}=await db.from("push_devices").select("token,language").eq("user_id",job.recipient);if(de)continue;
 let ok=true;
 for(const d of devices||[]){
-const res=await fetch("https://fcm.googleapis.com/v1/projects/"+account.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+access.token,"Content-Type":"application/json"},body:JSON.stringify({message:{token:d.token,notification:{title:"Elhelw Distribution",body:job.kind==="chat"?"لديك رسالة جديدة":"لديك إشعار جديد"},android:{priority:"high"},data:{screen:job.kind==="chat"?"chat":"notifications"}}})});
+const res=await fetch("https://fcm.googleapis.com/v1/projects/"+account.project_id+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+access.token,"Content-Type":"application/json"},body:JSON.stringify({message:{token:d.token,notification:{title:"Elhelw Distribution",body:d.language==="en"?(job.kind==="chat"?"You have a new message":"You have a new notification"):(job.kind==="chat"?"لديك رسالة جديدة":"لديك إشعار جديد")},android:{priority:"high"},data:{screen:job.kind==="chat"?"chat":"notifications"}}})});
 if(!res.ok){const e=await res.json();if(e.error?.details?.some((x:any)=>x.errorCode==="UNREGISTERED"))await db.from("push_devices").delete().eq("token",d.token);else ok=false;}
 }
 if(ok){await db.from("push_outbox").update({sent_at:new Date().toISOString()}).eq("id",job.id);sent++;}

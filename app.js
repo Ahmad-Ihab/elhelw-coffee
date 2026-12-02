@@ -12,7 +12,8 @@
   const qty = n => `${Number(n||0).toLocaleString("en-US",{maximumFractionDigits:3})}`;
   const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function toast(msg){let el=document.createElement("div");el.className="toast";el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),3000)}
-  function fail(e){console.error(e);toast(e?.message||"حدث خطأ. راجع البيانات وحاول مرة أخرى.");}
+  const statusLabels = {active:"نشط",inactive:"غير نشط",prospect:"عميل محتمل",draft:"مسودة",confirmed:"مؤكدة",preparing:"قيد التجهيز",delivered:"تم التسليم",cancelled:"ملغاة",pending:"قيد الفحص",inspected:"تم الفحص",accepted:"مقبول",rejected:"مرفوض",approved:"معتمد",completed:"مكتمل",paused:"موقوف",archived:"مؤرشف"};
+  function fail(e){console.error(e);toast((window.elhelwErrorMessage?.(e)||e?.message)||"حدث خطأ. راجع البيانات وحاول مرة أخرى.");}
   async function rows(table, query){let q=sb.from(table).select(query||"*");let {data,error}=await q; if(error)throw error;return data||[]}
   async function rpc(name,args){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
   function setContent(html){$("content").innerHTML=html;enhanceTables($("content"));window.elhelwMobileRecords($("content"))}
@@ -185,7 +186,7 @@
   }
 
   let pushToken=null,pushStarted=false;
-  async function initPush(){const p=window.Capacitor?.Plugins?.PushNotifications;if(!p||!window.Capacitor.isNativePlatform()||pushStarted)return;pushStarted=true;await p.addListener("registration",async t=>{pushToken=t.value;const {error}=await sb.from("push_devices").upsert({token:t.value,user_id:sessionUser.id,updated_at:new Date().toISOString()});if(error)console.warn("Push registration failed",error.message)});await p.addListener("registrationError",e=>console.warn("Push registration error",e));await p.addListener("pushNotificationActionPerformed",e=>{goScreen(e.notification.data?.screen==="chat"?"chat":"notifications")});await p.addListener("pushNotificationReceived",e=>toast(e.body||"إشعار جديد"));let perm=await p.checkPermissions();if(perm.receive==="prompt")perm=await p.requestPermissions();if(perm.receive==="granted")await p.register()}
+  async function initPush(){const p=window.Capacitor?.Plugins?.PushNotifications;if(!p||!window.Capacitor.isNativePlatform()||pushStarted)return;pushStarted=true;await p.addListener("registration",async t=>{pushToken=t.value;const {error}=await sb.from("push_devices").upsert({token:t.value,user_id:sessionUser.id,language:document.documentElement.lang,updated_at:new Date().toISOString()});if(error)console.warn("Push registration failed",error.message)});await p.addListener("registrationError",e=>console.warn("Push registration error",e));await p.addListener("pushNotificationActionPerformed",e=>{goScreen(e.notification.data?.screen==="chat"?"chat":"notifications")});await p.addListener("pushNotificationReceived",e=>toast(e.body||"إشعار جديد"));let perm=await p.checkPermissions();if(perm.receive==="prompt")perm=await p.requestPermissions();if(perm.receive==="granted")await p.register()}
   function dispatchPush(){sb.functions.invoke("dispatch-push",{body:{}}).then(({error})=>{if(error)console.warn("Push dispatch",error.message)}).catch(console.warn)}
   let chatPeer=null, commChannel=null, groupPeer=null;
   async function commQuery(q){const {data,error}=await q;if(error)throw error;return data||[]}
@@ -286,7 +287,7 @@
       if(["procurement","roasting","factory","rawStock","packaging","recipes","materials","supplierOrders"].includes(activeTab))return procurementPage();
       if(activeTab==="adminTools")return adminTools();
       if(activeTab==="profile")return profilePage();
-    }catch(e){fail(e);setContent(`<div class="panel-card error">${esc(e.message)}</div>`)}
+    }catch(e){fail(e);setContent(`<div class="panel-card error">${esc((window.elhelwErrorMessage?.(e)||e.message))}</div>`)}
   }
   async function productionCalculator(){
     if(profile.role!=="admin")return setContent('<div class="panel-card error">غير مصرح لك باستخدام حاسبة الإنتاج.</div>');
@@ -524,7 +525,7 @@
           (products.length?table(["المنتج","الكود","الحجم","الرصيد الفعلي","المحجوز","المتاح"],body):'<div class="empty">لا توجد أصناف في المخزون المركزي.</div>');
       }catch(e){
         console.error(e);
-        state.innerHTML='<div class="error">تعذر قراءة مخزون WooCommerce: '+esc(e.message||"خطأ غير معروف")+'</div><p class="hint">راجع اتصال خدمة المخزون المركزي وصلاحية مفتاح القراءة.</p>';
+        state.innerHTML='<div class="error">تعذر قراءة مخزون WooCommerce: '+esc((window.elhelwErrorMessage?.(e)||e.message)||"خطأ غير معروف")+'</div><p class="hint">راجع اتصال خدمة المخزون المركزي وصلاحية مفتاح القراءة.</p>';
       }finally{if(btn){btn.disabled=false;btn.textContent="تحديث من الموقع ↻";}}
     }
     await loadOnlineStock();
@@ -567,7 +568,7 @@
     const mapUrl=c=>c.latitude!=null&&c.longitude!=null
       ?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.latitude+","+c.longitude)
       :c.address?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.address):"";
-    const body=cs.map(c=>"<tr><td>"+esc(c.name)+"</td><td>"+esc(c.contact_name||"-")+"</td><td>"+esc(c.phone||"-")+"</td><td>"+esc(c.address||"-")+"</td><td>"+(c.notes?'<span style="white-space:pre-wrap">'+esc(c.notes)+'</span>':"-")+"</td><td>"+(mapUrl(c)?'<a class="secondary" href="'+mapUrl(c)+'" target="_blank" rel="noopener">فتح الخريطة</a>':"-")+"</td><td>"+esc(c.status)+"</td><td>"+(profile.role==="admin"?"<button data-edit-cafe=\""+c.id+"\" class=\"secondary\">تعديل</button> <select data-cafe-status=\""+c.id+"\"><option value=\"prospect\">محتمل</option><option value=\"active\">نشط</option><option value=\"inactive\">أرشيف</option></select>":"")+"</td></tr>").join("");
+    const body=cs.map(c=>"<tr><td>"+esc(c.name)+"</td><td>"+esc(c.contact_name||"-")+"</td><td>"+esc(c.phone||"-")+"</td><td>"+esc(c.address||"-")+"</td><td>"+(c.notes?'<span style="white-space:pre-wrap">'+esc(c.notes)+'</span>':"-")+"</td><td>"+(mapUrl(c)?'<a class="secondary" href="'+mapUrl(c)+'" target="_blank" rel="noopener">فتح الخريطة</a>':"-")+"</td><td>"+esc(statusLabels[c.status]||c.status)+"</td><td>"+(profile.role==="admin"?"<button data-edit-cafe=\""+c.id+"\" class=\"secondary\">تعديل</button> <select data-cafe-status=\""+c.id+"\"><option value=\"prospect\">محتمل</option><option value=\"active\">نشط</option><option value=\"inactive\">أرشيف</option></select>":"")+"</td></tr>").join("");
     setContent(section("الكافيهات",'<button id="add-cafe" class="primary">إضافة كافيه</button>')+table(["الكافيه","المسؤول","الهاتف","العنوان","ملاحظات","الموقع","الحالة","إدارة"],body));
 
     let leafletPromise=null;
@@ -681,7 +682,7 @@
   async function orders(){
     const [os,cs,ds]=await Promise.all([rows("orders"),rows("cafes"),profile.role==="admin"?rows("distributors"):Promise.resolve([distributor])]);
     const cn=Object.fromEntries(cs.map(c=>[c.id,c.name])),dn=Object.fromEntries(ds.map(d=>[d.id,d.name]));
-    const body=os.map(o=>`<tr><td>#${o.order_number}</td><td>${esc(cn[o.cafe_id]||"")}</td><td>${esc(dn[o.distributor_id]||"")}</td><td>${esc(o.expected_delivery||"-")}</td><td><span class="pill">${esc(o.status)}</span>${o.status==="cancelled"?'<small class="muted">ملغاة</small>':""}</td><td>${o.status==="confirmed"||o.status==="preparing"?`<button class="primary" data-deliver="${o.id}">تأكيد التسليم</button> <button class="danger" data-cancel-order="${o.id}">إلغاء الطلبية</button>`:""}</td></tr>`).join("");
+    const body=os.map(o=>`<tr><td>#${o.order_number}</td><td>${esc(cn[o.cafe_id]||"")}</td><td>${esc(dn[o.distributor_id]||"")}</td><td>${esc(o.expected_delivery||"-")}</td><td><span class="pill">${esc(statusLabels[o.status]||o.status)}</span>${o.status==="cancelled"?'<small class="muted">ملغاة</small>':""}</td><td>${o.status==="confirmed"||o.status==="preparing"?`<button class="primary" data-deliver="${o.id}">تأكيد التسليم</button> <button class="danger" data-cancel-order="${o.id}">إلغاء الطلبية</button>`:""}</td></tr>`).join("");
     setContent(section("الطلبيات",'<button id="new-order" class="primary">طلبية جديدة</button>')+table(["رقم","الكافيه","الموزع","موعد التسليم","الحالة","إجراء"],body));
     $("new-order").onclick=async()=>{const [cs2,ps2,ds2]=await Promise.all([rows("cafes"),rows("products"),profile.role==="admin"?rows("distributors"):Promise.resolve([distributor])]);showForm(formPanel("order-form","طلبية جديدة",selectField("الكافيه","cafe_id",cs2.map(x=>({value:x.id,label:x.name})))+(profile.role==="admin"?selectField("الموزع","distributor_id",ds2.map(x=>({value:x.id,label:x.name}))):"")+field("موعد التسليم","expected_delivery","date")+selectField("المنتج","product_id",ps2.map(x=>({value:x.id,label:x.name})))+bagFields("bags_")+'<div class="field"><span>إجمالي الوزن</span><strong id="order-total-kg">0.000 كجم</strong></div>'+field("ملاحظات","notes")));
       const form=$("order-form");const update=()=>{const v=readBags(form,"bags_");const ok=Object.values(v).every(n=>Number.isInteger(n)&&n>=0);const kg=bagsKg(v);$("order-total-kg").textContent=ok?kg.toFixed(3)+" كجم":"راجع الأعداد";return ok?kg:NaN};["25","50","100","200","500","1000"].forEach(k=>form.elements["bags_"+k].addEventListener("input",update));
@@ -737,7 +738,7 @@
     const remainingKg=(item)=>{const ms=qmov.filter(m=>m.return_item_id===item.id);const received=ms.filter(m=>m.movement_type==="received").reduce((a,m)=>a+Number(m.quantity),0);const done=ms.filter(m=>["released_to_company","released_to_distributor","damaged"].includes(m.movement_type)).reduce((a,m)=>a+Number(m.quantity),0);return Math.max(0,received-done)};
     const remainingBags=(item)=>{const ms=qmov.filter(m=>m.return_item_id===item.id),keys=["25","50","100","200","500","1000"],out={};keys.forEach(k=>{const got=ms.filter(m=>m.movement_type==="received").reduce((a,m)=>a+Number(m.bag_counts?.[k]||0),0),used=ms.filter(m=>["released_to_company","released_to_distributor","damaged"].includes(m.movement_type)).reduce((a,m)=>a+Number(m.bag_counts?.[k]||0),0);out[k]=Math.max(0,got-used)});return out};
 
-    const body=rs.map(r=>{const rf=refundByReturn[r.id];return `<tr><td>#${r.return_number}</td><td>${money(items.filter(i=>i.return_id===r.id).reduce((a,i)=>a+Number(i.refund_amount),0))}</td><td>${esc(r.inspection_status)}</td><td>${rf?(rf.delivered_at?"تم التسليم":rf.funded_at?"تم التمويل":"بانتظار التمويل"):"-"}</td><td>${profile.role==="admin"&&!rf?`<button data-allocate="${r.id}" class="secondary">تخصيص مبلغ الرد</button>`: ""}${profile.role==="admin"&&rf&&!rf.funded_at?`<button data-fund="${rf.id}" class="primary">تأكيد التمويل</button>`: ""}${profile.role==="admin"&&rf&&rf.funded_at&&!rf.delivered_at?`<button data-refund-delivered="${rf.id}" class="primary">تأكيد التسليم</button>`:""}</td></tr>`}).join("");
+    const body=rs.map(r=>{const rf=refundByReturn[r.id];return `<tr><td>#${r.return_number}</td><td>${money(items.filter(i=>i.return_id===r.id).reduce((a,i)=>a+Number(i.refund_amount),0))}</td><td>${esc(statusLabels[r.inspection_status]||r.inspection_status)}</td><td>${rf?(rf.delivered_at?"تم التسليم":rf.funded_at?"تم التمويل":"بانتظار التمويل"):"-"}</td><td>${profile.role==="admin"&&!rf?`<button data-allocate="${r.id}" class="secondary">تخصيص مبلغ الرد</button>`: ""}${profile.role==="admin"&&rf&&!rf.funded_at?`<button data-fund="${rf.id}" class="primary">تأكيد التمويل</button>`: ""}${profile.role==="admin"&&rf&&rf.funded_at&&!rf.delivered_at?`<button data-refund-delivered="${rf.id}" class="primary">تأكيد التسليم</button>`:""}</td></tr>`}).join("");
     setContent(section("المرتجعات",'<button id="new-return" class="primary">تسجيل مرتجع</button>')+table(["رقم المرتجع","قيمة الاسترداد","الفحص","حالة رد المبلغ","إجراء"],body)+
       (profile.role==="admin"?section("فحص المرتجعات",""):"")+
       (profile.role==="admin"?table(["الصنف","الكمية المرتجعة","المرتجع","إجراء"],items.map(i=>{const r=rs.find(x=>x.id===i.return_id);return `<tr><td>${esc(pn[i.product_id]||"")}</td><td>${qty(i.quantity)}</td><td>#${r?.return_number||""}</td><td><button data-inspect="${i.id}" class="secondary">تسوية المخزون</button></td></tr>`}).join("")):""));
@@ -900,7 +901,7 @@
           setTimeout(()=>URL.revokeObjectURL(url),60000);
           toast("تم تجهيز تنزيل ملف PDF");
         }
-      }catch(err){console.error("Invoice PDF error:",err);toast("فشل تحميل PDF: "+(err?.message||"خطأ غير معروف"))}
+      }catch(err){console.error("Invoice PDF error:",err);toast("فشل تحميل PDF: "+((window.elhelwErrorMessage?.(err)||err?.message)||"خطأ غير معروف"))}
       finally{host?.remove();buttons.forEach(b=>b.disabled=false)}
     };
     $("content").querySelectorAll("[data-print-invoice]").forEach(btn=>btn.onclick=async()=>{const i=inv.find(x=>x.id===btn.dataset.printInvoice),cafe=cn[i.cafe_id]||{},detail=lines.filter(x=>x.invoice_id===i.id);
@@ -1036,7 +1037,7 @@
     // الصورة إلزامية؛ يمكن تغييرها فقط ولا يمكن إزالتها.
   }
 
-  $("login-form").onsubmit=async e=>{e.preventDefault();$("login-error").textContent="";let {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("login-error").textContent=error.message;return}location.reload()};
+  $("login-form").onsubmit=async e=>{e.preventDefault();$("login-error").textContent="";let {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("login-error").textContent=(window.elhelwErrorMessage?.(error)||error.message);return}location.reload()};
   boot().catch(fail);
 })();
 // Android build trigger: invoice/admin/product/stock updates.

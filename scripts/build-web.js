@@ -4,7 +4,7 @@ const { execFileSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
 const out = path.join(root, "www");
-const files = ["index.html", "app.js", "styles.css", "config.js", "production-calculator.js", "procurement.js", "erp-workspace.js", "android-updates.js", "interface.css", "illustrations.js", "staff.js", "production-calculator.css", "sw.js", "manifest.webmanifest"];
+const files = ["index.html", "language.js", "service-messages.js", "app.js", "styles.css", "config.js", "production-calculator.js", "procurement.js", "erp-workspace.js", "android-updates.js", "interface.css", "illustrations.js", "staff.js", "production-calculator.css", "sw.js", "manifest.webmanifest"];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -34,6 +34,12 @@ for (const file of fs.readdirSync(supabaseUmd).filter(file => /^\d+\.supabase\.j
 const calculatorSource = path.join(root, "production-calculator");
 const calculatorTarget = path.join(out, "production-calculator");
 fs.cpSync(calculatorSource, calculatorTarget, { recursive: true });
+
+const catalog = require("../locales/en.json");
+require("./build-english").generate(out, out, source => {
+  if (!Object.hasOwn(catalog, source)) throw new Error("Missing English translation: " + source);
+  return catalog[source];
+});
 
 const assetsSource = path.join(root, "assets");
 const assetsTarget = path.join(out, "assets");

@@ -432,7 +432,7 @@
         if(initial){const a=pick(actions,initial);initial="";if(a){history=[{type:"home"}];screen={type:"action",uid:a.uid}}}
         if(saved){screen={type:"home"};history=[]}
         status.textContent=message;draw();if(saved)root.scrollIntoView({block:"start"});
-      }catch(err){if(!root.isConnected)return;status.textContent="تعذّر تحميل العمليات. "+(err.message||err);body.replaceChildren(button("إعادة المحاولة",()=>refresh(message,saved)));}
+      }catch(err){if(!root.isConnected)return;status.textContent="تعذّر تحميل العمليات. "+((window.elhelwErrorMessage?.(err)||err.message)||err);body.replaceChildren(button("إعادة المحاولة",()=>refresh(message,saved)));}
     }
     function open(action,choices){
       const origin=screen;
@@ -480,7 +480,7 @@
           }else{
             form.remove();await refresh(action.action==="inspect_record"?(data==="passed"?"نجح الفحص. التشغيلة في انتظار الإفراج.":"فشل الفحص. التشغيلة في الحجر."):"تم الحفظ · "+action.title,true);
           }
-        }catch(err){feedback.textContent="تعذّر تنفيذ العملية. "+(err.message||err);submit.disabled=false;}
+        }catch(err){feedback.textContent="تعذّر تنفيذ العملية. "+((window.elhelwErrorMessage?.(err)||err.message)||err);submit.disabled=false;}
       });
     }
     await refresh();

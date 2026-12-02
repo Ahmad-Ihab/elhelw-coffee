@@ -86,3 +86,7 @@ body .tab{background:#e8eee2;color:var(--ink)}body .tab.active{background:var(--
 .update-panel{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px auto;padding:10px 16px;max-width:960px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 .update-panel[hidden],#check-app-update[hidden],#update-action[hidden]{display:none}
 #check-app-update{margin-inline:8px}
+
+.topbar #language-switch{background:transparent;border:1px solid #ffffff65;color:white;border-radius:9px;padding:5px 10px;min-height:36px;margin-inline-start:auto;margin-inline-end:8px;white-space:nowrap}
+html[lang="en"] :is(th,td,.ux-tile,.erp-tile,.tile-copy){text-align:start}
+@media(max-width:480px){.topbar .user-area{min-width:0}.topbar .user-area span{max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
