@@ -1,4 +1,4 @@
-const CACHE = "elhelw-coffee-v36";
+const CACHE = "elhelw-coffee-v37";
 const CORE = [
   "./",
   "./index.html", "./index.en.html", "./language.js", "./service-messages.js",

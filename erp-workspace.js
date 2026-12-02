@@ -148,7 +148,13 @@
     const body=t.createTBody();
     for(const row of rows){
       const cells=el("tr");
-      for(const key of keys)cells.append(el("td",["status","stage","quality_status"].includes(key)?states[row[key]]||row[key]||"—":row[key]??"—"));
+      for(const key of keys){
+        let value=row[key];
+        if(["status","stage","quality_status"].includes(key))value=states[value]||value;
+        if(key==="base_unit")value=prettyUnit(value);
+        if(key==="kind")value=({purchase:"شراء",manufacture:"تصنيع",transfer:"تحويل"})[value]||value;
+        cells.append(el("td",value??"—"));
+      }
       body.append(cells);
     }
     wrap.append(t);window.elhelwMobileRecords(wrap);return wrap;
@@ -187,7 +193,12 @@
       if(def.source){
         const options=typeof def.source==="string"?choices[def.source]||[]:def.source;
         control.add(new Option("اختر",""));
-        for(const opt of options)control.add(new Option(def.source==="catalog"?opt.label+" · "+prettyUnit(opt.unit):opt.label,opt.id));
+        for(const opt of options){
+          let label=opt.label;
+          if(def.source==="catalog")label+=" · "+prettyUnit(opt.unit);
+          if(def.source==="permissions")label=window.ElhelwStaff?.permissionLabel?.(opt.id)||label;
+          control.add(new Option(label,opt.id));
+        }
       }else{
         control.type=["reading","signed"].includes(def.type)?"number":def.type;
         if(control.type==="number"){control.step="any";if(!["reading","signed"].includes(def.type)&& !["min","max"].includes(def.key))control.min="0";}

@@ -18,7 +18,15 @@
     if(error){let msg=error.message;try{msg=(await error.context.json()).error||msg}catch{}throw Error(msg)}
     if(data?.error)throw Error(data.error);return data.data;
   }
+  const permissionLabels = Object.fromEntries(departments.flatMap(([, , permissions]) => permissions));
+  Object.assign(permissionLabels, {
+    "items.read":"عرض الأصناف", "items.write":"إدارة الأصناف", "locations.manage":"إدارة المواقع",
+    "roles.manage":"إدارة الأدوار والصلاحيات", "audit.read":"عرض سجل المراجعة", "setup.configure":"إعداد الشركة",
+    "migration.open":"اعتماد الأرصدة الافتتاحية", "migration.stage":"إدخال الأرصدة الافتتاحية",
+    "purchases.review_own":"اعتماد طلبية الشراء التي أنشأها المسؤول"
+  });
   window.ElhelwStaff={
+    permissionLabel: code => permissionLabels[code] || code,
     async request(sb,op,args={}){return invoke(sb,{op,args})},
     async manage(root,sb){
       let generation=0;
