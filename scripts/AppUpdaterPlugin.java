@@ -78,10 +78,10 @@ public class AppUpdaterPlugin extends Plugin {
             SharedPreferences p = prefs();
             if (tag.equals(p.getString("tag", "")) && digest.equals(p.getString("sha", "")) &&
                 status(p.getLong("id", -1)) != DownloadManager.STATUS_FAILED) { call.resolve(); return; }
-            String name = "Elhelw-Distribution-" + match.group(1) + "-" + System.currentTimeMillis() + ".apk";
+            String name = "Elhelw-ERP-" + match.group(1) + "-" + System.currentTimeMillis() + ".apk";
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(RELEASES + tag + "/app-release.apk"));
             request.setTitle(name);
-            request.setDescription(text(getContext(), "تحديث Elhelw Distribution", "Elhelw Distribution update"));
+            request.setDescription(text(getContext(), "تحديث Elhelw ERP", "Elhelw ERP update"));
             request.setMimeType("application/vnd.android.package-archive");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                 request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);

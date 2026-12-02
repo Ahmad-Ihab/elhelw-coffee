@@ -52,7 +52,7 @@ body .form-grid>.field,body .form-grid>label,.guide label{min-width:0}body .stat
 body .chat-bubble.mine{background:#dcebd8;color:var(--ink)}body .chat-header,body .chat-compose{border-color:var(--line)}body .ux-bar-row .ux-track>div{background:var(--coffee2)}
 body .tab{background:#e8eee2;color:var(--ink)}body .tab.active{background:var(--forest);color:#fff}
 @media(max-width:680px){
- body #main{padding:15px 14px 22px}body .topbar{min-height:56px;padding:5px 14px}body .brand small{display:none}
+ body #main{padding:15px 14px 22px}body .topbar{min-height:56px;padding:5px 14px}body .brand{flex-direction:column;gap:0}body .brand small{font-size:10px;line-height:1.3;white-space:nowrap}
  .journey-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.journey-tile{flex-direction:column;align-items:flex-start;gap:5px;padding:10px 12px;min-height:92px}
  .quick-grid{gap:7px}.quick-grid .journey-tile{align-items:center;padding:8px 3px}.scene{width:49px;height:43px}.tile-copy small{font-size:11px}
  .home-feature{min-height:139px;padding:16px 18px}.guide-next{min-height:84px}.hero-art{width:98px}

@@ -101,7 +101,7 @@ jobs:
           apk=android/app/build/outputs/apk/release/app-release.apk
           sdk_bin=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           mkdir -p "$RUNNER_TEMP/previous"
-          gh release download erp-v2.4.1-212 --pattern app-release.apk --dir "$RUNNER_TEMP/previous"
+          gh release download erp-v2.4.2-213 --pattern app-release.apk --dir "$RUNNER_TEMP/previous"
           previous="$RUNNER_TEMP/previous/app-release.apk"
           for file in "$previous" "$apk"; do
             "$sdk_bin/apksigner" verify --verbose --print-certs "$file" > "$file.cert"
@@ -109,10 +109,11 @@ jobs:
           done
           diff <(grep '^Signer #1 certificate SHA-256 digest:' "$previous.cert") <(grep '^Signer #1 certificate SHA-256 digest:' "$apk.cert")
           grep -F "package: name='com.elhelwcoffee.app' versionCode='${{ steps.app_version.outputs.code }}' versionName='${{ steps.app_version.outputs.name }}'" "$apk.badging"
-          test "${{ steps.app_version.outputs.code }}" -gt 60
+          test "${{ steps.app_version.outputs.code }}" -gt 61
           if "$sdk_bin/aapt" dump permissions "$apk" | grep -Fq android.permission.REQUEST_INSTALL_PACKAGES; then
             echo "Unexpected package installation permission"; exit 1
           fi
+          grep -Fx "application-label:'Elhelw ERP'" "$apk.badging"
           sha256sum "$apk"
           unzip -tqq "$apk"
 
@@ -130,7 +131,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.app_version.outputs.name }}
-          name: Elhelw Distribution v${{ steps.app_version.outputs.name }}
+          name: Elhelw ERP v${{ steps.app_version.outputs.name }}
           body: |
             Android application release.
             versionName: ${{ steps.app_version.outputs.name }}
@@ -147,7 +148,7 @@ jobs:
         with:
           tag_name: erp-v${{ steps.app_version.outputs.name }}-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Elhelw Distribution ERP ${{ steps.app_version.outputs.name }}
+          name: Elhelw ERP ${{ steps.app_version.outputs.name }}
           prerelease: true
           make_latest: false
           files: android/app/build/outputs/apk/release/app-release.apk
@@ -167,7 +168,7 @@ jobs:
       - name: Fetch previous release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download erp-v2.4.1-212 --pattern app-release.apk --dir previous
+        run: gh release download erp-v2.4.2-213 --pattern app-release.apk --dir previous
       - name: Permit hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -205,7 +206,7 @@ jobs:
           if gh release view "$channel" --json body > "$RUNNER_TEMP/previous-feed.json"; then
             previous=$(jq -er '.body | fromjson | .versionCode' "$RUNNER_TEMP/previous-feed.json")
             if (( previous > code )); then exit 0; fi
-            gh release edit "$channel" --notes-file "$note" --prerelease --latest=false
+            gh release edit "$channel" --title "Elhelw ERP – Android update channel" --notes-file "$note" --prerelease --latest=false
           else
-            gh release create "$channel" --target "$GITHUB_SHA" --title "Elhelw Distribution – ERP Android update channel" --notes-file "$note" --prerelease --latest=false
+            gh release create "$channel" --target "$GITHUB_SHA" --title "Elhelw ERP – Android update channel" --notes-file "$note" --prerelease --latest=false
           fi

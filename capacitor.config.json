@@ -1,6 +1,6 @@
 {
   "appId": "com.elhelwcoffee.app",
-  "appName": "Elhelw Distribution",
+  "appName": "Elhelw ERP",
   "webDir": "www",
   "server": {
     "androidScheme": "https"

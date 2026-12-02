@@ -1,6 +1,6 @@
 {
-  "name": "Elhelw Distribution",
-  "short_name": "Elhelw Dist.",
+  "name": "Elhelw ERP",
+  "short_name": "Elhelw ERP",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
