@@ -187,7 +187,7 @@
   }
 
   let pushToken=null,pushStarted=false;
-  async function initPush(){const p=window.Capacitor?.Plugins?.PushNotifications;if(!p||!window.Capacitor.isNativePlatform()||pushStarted)return;pushStarted=true;await p.addListener("registration",async t=>{pushToken=t.value;const {error}=await sb.from("push_devices").upsert({token:t.value,user_id:sessionUser.id,language:document.documentElement.lang,updated_at:new Date().toISOString()});if(error)console.warn("Push registration failed",error.message)});await p.addListener("registrationError",e=>console.warn("Push registration error",e));await p.addListener("pushNotificationActionPerformed",e=>{goScreen(e.notification.data?.screen==="chat"?"chat":"notifications")});await p.addListener("pushNotificationReceived",e=>toast(e.body||"إشعار جديد"));let perm=await p.checkPermissions();if(perm.receive==="prompt")perm=await p.requestPermissions();if(perm.receive==="granted")await p.register()}
+  async function initPush(){const p=window.Capacitor?.Plugins?.PushNotifications;if(!p||!window.Capacitor.isNativePlatform()||pushStarted)return;pushStarted=true;await p.addListener("registration",async t=>{pushToken=t.value;const {error}=await sb.from("push_devices").upsert({token:t.value,user_id:sessionUser.id,language:document.documentElement.lang,updated_at:new Date().toISOString()});if(error)console.warn("Push registration failed",error.message)});await p.addListener("registrationError",e=>console.warn("Push registration error",e));await p.addListener("pushNotificationActionPerformed",e=>{const screen=e.notification.data?.screen;goScreen(screen==="onlineStock"&&profile?.role==="admin"?"onlineStock":screen==="chat"?"chat":"notifications")});await p.addListener("pushNotificationReceived",e=>toast(e.body||"إشعار جديد"));let perm=await p.checkPermissions();if(perm.receive==="prompt")perm=await p.requestPermissions();if(perm.receive==="granted")await p.register()}
   function dispatchPush(){sb.functions.invoke("dispatch-push",{body:{}}).then(({error})=>{if(error)console.warn("Push dispatch",error.message)}).catch(console.warn)}
   let chatPeer=null, commChannel=null, groupPeer=null;
   async function commQuery(q){const {data,error}=await q;if(error)throw error;return data||[]}
@@ -242,7 +242,7 @@
       chatLayout("direct-"+peer,names[peer]||"محادثة",chatAvatar(peer,names[peer]),"محادثة خاصة",list.map(x=>'<div class="chat-bubble '+(x.sender===me?"mine":"")+'"><div class="chat-body">'+esc(isChatImage(x.attachment)&&x.body==="مرفق"?"":x.body)+'</div>'+attachmentLink(x)+'<small>'+date(x.created_at)+(x.sender===me?(x.read_at?" · ✓✓":" · ✓"):"")+'</small></div>').join(""),async(body,file)=>{const attachment=await uploadChatFile(file);await commQuery(sb.from("internal_messages").insert({recipient:peer,body:body||"مرفق",attachment}))},()=>{chatPeer=null;communications().catch(fail)});
       if(list.some(x=>x.recipient===me&&!x.read_at))await commQuery(sb.from("internal_messages").update({read_at:new Date().toISOString()}).eq("recipient",me).eq("sender",peer).is("read_at",null));
     }else{
-      setContent((profile.role==="admin"?'<div class="panel-card"><h3>إرسال إشعار جديد</h3><form id="notice-send"><select name="target"><option value="all">جميع المستخدمين</option><option value="admin">الأدمنز</option><option value="distributor">الموزعون</option>'+contacts.map(p=>'<option value="'+p.id+'">'+esc(p.full_name||roleLabels[p.role]||p.role)+'</option>').join("")+'</select><input name="title" required maxlength="200" placeholder="عنوان الإشعار"><textarea name="body" required maxlength="4000" placeholder="محتوى الإشعار"></textarea><button>إرسال</button></form></div>':'')+'<button id="notice-read">تحديد الكل كمقروء</button>'+messages.filter(x=>x.recipient===me).map(x=>'<div class="panel-card"><strong>'+esc(x.title)+(x.read_at?"":" •")+'</strong><p>'+esc(x.body)+'</p><small>'+date(x.created_at)+'</small></div>').join(""));
+      setContent((profile.role==="admin"?'<div class="panel-card"><h3>إرسال إشعار جديد</h3><form id="notice-send"><select name="target"><option value="all">جميع المستخدمين</option><option value="admin">الأدمنز</option><option value="distributor">الموزعون</option>'+contacts.map(p=>'<option value="'+p.id+'">'+esc(p.full_name||roleLabels[p.role]||p.role)+'</option>').join("")+'</select><input name="title" required maxlength="200" placeholder="عنوان الإشعار"><textarea name="body" required maxlength="4000" placeholder="محتوى الإشعار"></textarea><button>إرسال</button></form></div>':'')+'<button id="notice-read">تحديد الكل كمقروء</button>'+messages.filter(x=>x.recipient===me).map(x=>'<div class="panel-card"><strong>'+esc(x.stock_alert_item?"تنبيه مخزون الأونلاين":x.title)+(x.read_at?"":" •")+'</strong><p>'+esc(x.stock_alert_item?stockAlertText(x.stock_alert_item):x.body)+'</p><small>'+date(x.created_at)+'</small></div>').join(""));
       $("notice-read").onclick=async()=>{try{await commQuery(sb.from("internal_notices").update({read_at:new Date().toISOString()}).eq("recipient",me).is("read_at",null));await communications()}catch(e){fail(e)}};
       if($("notice-send"))$("notice-send").onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements,t=f.target.value;const recipients=contacts.filter(p=>t==="all"||p.id===t||p.role===t);if(!recipients.length)return toast("لا يوجد مستلمون");await commQuery(sb.from("internal_notices").insert(recipients.map(p=>({recipient:p.id,title:f.title.value.trim(),body:f.body.value.trim()}))));dispatchPush();e.target.reset();toast("تم إرسال الإشعار")}catch(e){fail(e)}};
     }
@@ -505,9 +505,43 @@
       await window.APP_SHARE.share({title:filename,url:saved.uri,dialogTitle:"حفظ أو مشاركة ملف Excel"});
     }else{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
   }
+  function stockAlertText(item){
+    return item.name+" · "+item.grams+" جم — "+"العبوات المتاحة"+": "+item.available;
+  }
+  async function setupStockAlertControl(){
+    const toggle=$("stock-alert-toggle"), message=$("stock-alert-message");
+    async function setting(enabled){
+      const result=await sb.rpc("online_stock_alert_setting",{enabled});
+      if(result.error)throw result.error;
+      if(typeof result.data!=="boolean")throw Error("تعذر تحميل إعداد التنبيه");
+      return result.data;
+    }
+    async function sync(enabled){
+      toggle.disabled=true;
+      try{
+        const active=await setting(enabled);
+        toggle.checked=active;
+        message.textContent="";
+        const push=window.Capacitor?.Plugins?.PushNotifications;
+        if(active && push && window.Capacitor.isNativePlatform()){
+          const permission=await push.checkPermissions();
+          if(permission.receive!=="granted")message.textContent="اسمح بإشعارات التطبيق من إعدادات الموبايل عشان يوصلك التنبيه وهو مقفول.";
+        }
+        toggle.onchange=()=>sync(toggle.checked);
+      }catch(e){
+        if(enabled!==null)toggle.checked=!enabled;
+        message.textContent="تعذر تحميل إعداد التنبيه";
+        fail(e);
+        if(enabled===null){toggle.disabled=true;return;}
+      }
+      toggle.disabled=false;
+    }
+    await sync(null);
+  }
   async function onlineStock(){
     if(profile.role!=="admin")return setContent('<div class="panel-card error">غير مصرح لك بعرض مخزون الأونلاين.</div>');
     setContent(section("مخزون الأونلاين",'<div class="inline-actions"><button id="refresh-online-stock" class="secondary">تحديث من الموقع ↻</button><button id="export-online-stock" disabled>تصدير PDF</button><button id="export-online-excel" disabled>تصدير Excel</button></div>')+
+      '<div class="panel-card"><label style="display:flex;align-items:center;gap:.75rem"><input style="width:auto" id="stock-alert-toggle" type="checkbox" disabled>تنبيه قرب نفاد مخزون الأونلاين</label><small>نبّهني لما يتبقى ٣ عبوات أو أقل من أي صنف بعد خصم المحجوز.</small><div id="stock-alert-message" role="status"></div></div>'+
       '<div class="panel-card"><div id="online-stock-state" class="hint">جارٍ جلب المخزون من الموقع...</div></div>');
     const btn=$("refresh-online-stock"),state=$("online-stock-state"),exportBtn=$("export-online-stock"),excelBtn=$("export-online-excel");
     if(btn)btn.onclick=()=>loadOnlineStock();
@@ -529,7 +563,7 @@
         state.innerHTML='<div class="error">تعذر قراءة مخزون WooCommerce: '+esc((window.elhelwErrorMessage?.(e)||e.message)||"خطأ غير معروف")+'</div><p class="hint">راجع اتصال خدمة المخزون المركزي وصلاحية مفتاح القراءة.</p>';
       }finally{if(btn){btn.disabled=false;btn.textContent="تحديث من الموقع ↻";}}
     }
-    await loadOnlineStock();
+    await Promise.all([setupStockAlertControl(),loadOnlineStock()]);
   }
   async function inventory(){
     const [bs,ps,ds]=await Promise.all([rows("stock_balances","distributor_id,product_id,quantity,bag_counts"),rows("products"),profile.role==="admin"?rows("distributors"):Promise.resolve([distributor])]);

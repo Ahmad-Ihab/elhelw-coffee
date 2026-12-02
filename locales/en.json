@@ -1368,5 +1368,12 @@
   "عدد الأكياس": "Bag count",
   "إزالة": "Remove",
   "راجع صنف العينة وعدد الأكياس": "Check the sample and bag count",
-  "تم تسجيل العينات": "Samples recorded"
+  "تم تسجيل العينات": "Samples recorded",
+  "تنبيه مخزون الأونلاين": "Online stock alert",
+  "العبوات المتاحة": "Available packs",
+  "تعذر تحميل إعداد التنبيه": "Could not load the alert setting",
+  "اسمح بإشعارات التطبيق من إعدادات الموبايل عشان يوصلك التنبيه وهو مقفول": "Allow app notifications in your phone settings to receive alerts while the app is closed",
+  "تنبيه قرب نفاد مخزون الأونلاين": "Online low-stock alerts",
+  "نبّهني لما يتبقى": "Notify me when",
+  "عبوات أو أقل من أي صنف بعد خصم المحجوز": "packs or fewer are available for any item after reservations"
 }
