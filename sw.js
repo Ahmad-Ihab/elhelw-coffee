@@ -1,4 +1,4 @@
-const CACHE = "elhelw-coffee-v37";
+const CACHE = "elhelw-coffee-v38";
 const CORE = [
   "./",
   "./index.html", "./index.en.html", "./language.js", "./service-messages.js",
@@ -17,7 +17,7 @@ const CORE = [
   "./production-calculator/index.html",
   "./config.js",
   "./manifest.webmanifest",
-  "./assets/pwa-icon.svg",
+  "./assets/elhelw-factory-icon.svg",
   "./assets/icon-192.png",
   "./assets/brand-logo.svg"
 ];

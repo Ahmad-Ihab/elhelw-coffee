@@ -10,7 +10,7 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "./assets/app-icon.svg",
+      "src": "./assets/elhelw-factory-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
